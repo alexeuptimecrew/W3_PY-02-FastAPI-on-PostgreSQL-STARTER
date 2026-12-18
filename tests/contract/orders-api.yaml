@@ -1,0 +1,15 @@
+# orders-api.yaml (agreed before coding)
+openapi: 3.1.0
+info: {title: Orders, version: "1.0"}
+paths:
+  /orders:
+    post:
+      responses:
+        "201": {description: Created}
+        "422": {description: Invalid input}
+  /orders/{order_id}:
+    get:
+      responses:
+        "200": {description: The order}
+        "404": {description: No such order}
+        "422": {description: Invalid id}

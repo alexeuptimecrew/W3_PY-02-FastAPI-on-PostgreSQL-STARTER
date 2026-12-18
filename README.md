@@ -41,7 +41,7 @@ stand-ins in the repo, so everything runs offline:
 | PostgreSQL 18 (topics 4 + 5) | a SQLite file through `aiosqlite` (`orders.db`, `schema_migrations/shop.db`) | the same async SQLAlchemy + Alembic code runs with nothing installed; swap in the PostgreSQL URL in the comment |
 | uvicorn + a network | `httpx.ASGITransport` in each script's `main()` and in the tests | requests go straight into the app, with no server or port |
 | The card payment provider | `CardPaymentClient` (prints instead of charging) + `FakePaymentClient` in `dependency_injection/checkout.py` | you can *see* when a test would have charged a real card |
-| The pricing service | `fetch_price_blocking` (`time.sleep`) in `async_routes/prices.py`; `httpx.MockTransport` in `prices_advanced.py` | the blocking vs non-blocking timings are exact and offline |
+| The pricing service | `fetch_price_blocking` (`time.sleep`) in `async_routes/prices.py` | the blocking vs non-blocking timings are exact and offline |
 | The order service behind the API | `FakeService` in `tests/api` + `tests/contract`, swapped in with `app.dependency_overrides` | API + contract tests run without a database |
 
 The pieces that run for real: **FastAPI**, **Pydantic**, **SQLAlchemy 2.1** (async), **Alembic**, **httpx**,
@@ -53,7 +53,7 @@ The pieces that run for real: **FastAPI**, **Pydantic**, **SQLAlchemy 2.1** (asy
 | --- | --- | --- | --- | --- |
 | 1 | Request & response models | `order_models/orders_api.py` | three `200`s: `risk_score` leaks, a zero-quantity order is stored, `{}` for an unknown id | `201` with no `risk_score` → `422 [('body.lines.0.quantity', ...)]` → `404 {'detail': 'Order not found'}` |
 | 2 | Depends — ask for what you need | `dependency_injection/checkout.py` | `!! charged a REAL card` → `ch_live_7731` → `[]` | no REAL card line → `ch_fake_1` → one charge recorded by the fake |
-| 3 | async def vs def + the lifespan | `async_routes/prices.py` | `two requests took 2.0s` | `two requests took 1.0s` (about); advanced also prints `pricing client closed` |
+| 3 | async def vs def + the lifespan | `async_routes/prices.py` | `two requests took 2.0s` | `two requests took 1.0s` (about) |
 | 4 | Async SQLAlchemy 2.1 — sessions + eager loading | `orders_database/orders_db.py` | crash: `'Order.lines' is not available due to lazy='raise'` | `200` with the lines → `404` → `connections still checked out: 0` |
 | 5 | Alembic — migrations you review | `schema_migrations/migrations/versions/3f1c9a_add_shipping_method.py` | the draft fails: `Cannot add a NOT NULL column with default value NULL` | `1 ana@example.com 19.00 standard` → `No new upgrade operations detected.` |
 | 6 | Testing the API in process | `tests/api/test_orders_api.py`, `orders/main.py` | `5 passed` | `5 passed` |
@@ -80,7 +80,7 @@ the routes in `route_order/routes.py` are in the wrong order. Both are fixed liv
   code. Only the URL changes for PostgreSQL, where the draft migration fails with
   `column "total_amount" of relation "orders" contains null values` instead of SQLite's message.
 - The scripts call the app in process instead of through uvicorn. The test transport skips the lifespan, so the
-  scripts that need it (topic 3's advanced version, topic 4) start it themselves with `async with lifespan(app)`.
+  script that needs it (topic 4) starts it itself with `async with lifespan(app)`.
 - `uv run pytest` leaves out `tests/integration`, because that one needs Docker; it pulls `postgres:18` on its first run.
 - `orders/models.py` + `migrations/` (used by topic 8) are separate from `schema_migrations/` (topic 5), so each
   topic's database shape stays exactly as the lesson shows it.
